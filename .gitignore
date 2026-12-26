@@ -1,0 +1,36 @@
+# Personal health data & local databases (NEVER commit!)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+server/data/
+data/
+exports/
+dumps/
+
+# Dependencies & runtime artifacts
+node_modules/
+npm-debug.log*
+.env
+.env.*
+
+# Android / Gradle build outputs & local secrets
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.jks
+android/*.keystore
+android/keystore.properties
+*.apk
+*.aab
+*.iml
+.idea/
+
+# .NET Tray build outputs
+tray/bin/
+tray/obj/
+
+.DS_Store
+Thumbs.db

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tlbx_bg">#05070B</color>
+    <color name="tlbx_surface">#0B1019</color>
+    <color name="tlbx_elevated">#121B2B</color>
+    <color name="tlbx_border">#1D2738</color>
+    <color name="tlbx_ink">#F7F8FB</color>
+    <color name="tlbx_muted">#8B9AB2</color>
+    <color name="tlbx_accent">#69B7FF</color>
+    <color name="tlbx_green">#34D399</color>
+    <color name="tlbx_amber">#FBBF24</color>
+    <color name="tlbx_red">#FF5D73</color>
+</resources>

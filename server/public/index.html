@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>tlbx Health Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/vendor/echarts.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="brandHomeBtn" class="brand-btn" title="Zur Übersicht">
+        <img src="/favicon.svg" alt="tlbx" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-name">tlbx <span class="brand-accent">Health Dashboard</span></span>
+          <span class="brand-sub">Lokaler Health-Connect-Viewer &amp; Query-Controller</span>
+        </div>
+      </button>
+    </div>
+
+    <div class="topbar-right">
+      <div id="deviceBadge" class="status-pill offline" title="Verbindungsstatus zum tlbx Health Connector">
+        <span class="status-dot"></span>
+        <span id="deviceBadgeText">Warte auf tlbx Health Connector…</span>
+      </div>
+
+      <button id="lanUrlBtn" class="lan-pill" title="Klicken zum Kopieren für die Android-App">
+        <span class="lan-label">Handy-URL:</span>
+        <code id="lanUrlText">…</code>
+      </button>
+
+      <button id="syncRecentBtn" class="btn btn-primary" disabled>Jetzt syncen</button>
+      <button id="syncYearBtn" class="btn btn-secondary" disabled title="Lädt alle fehlenden Tage der letzten 365 Tage (bereits gecachte Tage werden übersprungen)">1 Jahr nachladen</button>
+    </div>
+  </header>
+
+  <div id="syncBar" class="sync-bar hidden">
+    <div class="sync-bar-inner">
+      <div class="sync-bar-text">
+        <span class="spinner"></span>
+        <span id="syncBarLabel">Synchronisiere…</span>
+      </div>
+      <div class="sync-progress-track">
+        <div id="syncProgressFill" class="sync-progress-fill"></div>
+      </div>
+      <span id="syncBarCount" class="sync-bar-count">0 / 0</span>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- OVERVIEW VIEW -->
+    <section id="overviewView">
+      <div class="section-header">
+        <div>
+          <h1>Gesamtdashboard</h1>
+          <p id="cacheSummary" class="muted">Lade lokalen SQLite-Cache…</p>
+        </div>
+        <div class="segmented" id="overviewRangeGroup">
+          <button class="seg-btn" data-days="7">7 Tage</button>
+          <button class="seg-btn active" data-days="14">14 Tage</button>
+          <button class="seg-btn" data-days="30">30 Tage</button>
+        </div>
+      </div>
+
+      <div id="emptyHero" class="empty-hero hidden">
+        <h2>Noch keine lokalen Gesundheitsdaten in SQLite</h2>
+        <p>
+          Starte <strong>tlbx Health Connector</strong> auf deinem Smartphone, gib oben angezeigte
+          <strong>Handy-URL</strong> ein und prüfe die Health-Connect-Berechtigungen.
+          Sobald das Handy verbunden ist, lädt das Dashboard automatisch die letzten 30 Tage und speichert sie lokal.
+        </p>
+      </div>
+
+      <div class="group-label">Kernverläufe — Klicken für Tag / Monat / Jahr Detailansicht</div>
+      <div id="primaryGrid" class="cards-grid primary-grid"></div>
+
+      <div id="devicesSection" class="hidden">
+        <div class="group-header-row">
+          <div class="group-label">Geräte &amp; Watch (Akku, Gesundheit &amp; OS-Version)</div>
+          <button id="refreshDevicesBtn" class="btn btn-secondary btn-xs">Geräte aktualisieren</button>
+        </div>
+        <div id="devicesGrid" class="devices-grid"></div>
+      </div>
+
+      <div id="secondarySection" class="hidden">
+        <div class="group-label">Weitere erfasste Verläufe</div>
+        <div id="secondaryGrid" class="cards-grid secondary-grid"></div>
+      </div>
+
+      <div id="emptyMetricsSection" class="empty-metrics-box hidden">
+        <div class="group-label">Weitere unterstützte Health-Connect-Metriken (aktuell ohne Daten)</div>
+        <div id="emptyMetricsChips" class="chip-row"></div>
+      </div>
+    </section>
+
+    <!-- DETAIL VIEW -->
+    <section id="detailView" class="hidden">
+      <div class="detail-topbar">
+        <div class="detail-title-wrap">
+          <button id="backBtn" class="btn btn-secondary">← Übersicht</button>
+          <div>
+            <h1 id="detailTitle">Metrik</h1>
+            <p id="detailSubtitle" class="muted"></p>
+          </div>
+        </div>
+
+        <div class="detail-controls">
+          <div class="segmented" id="granularityGroup">
+            <button class="seg-btn active" data-gran="day">Tag</button>
+            <button class="seg-btn" data-gran="month">Monat</button>
+            <button class="seg-btn" data-gran="year">Jahr</button>
+          </div>
+
+          <div class="date-nav">
+            <button id="prevPeriodBtn" class="btn btn-icon" title="Vorheriger Zeitraum">◀</button>
+            <span id="periodLabel" class="period-label">—</span>
+            <button id="nextPeriodBtn" class="btn btn-icon" title="Nächster Zeitraum">▶</button>
+            <button id="todayPeriodBtn" class="btn btn-secondary">Heute</button>
+          </div>
+
+          <button id="forceRefreshPeriodBtn" class="btn btn-secondary" title="Diesen Zeitraum erneut vom Smartphone abfragen">
+            Neu abrufen
+          </button>
+        </div>
+      </div>
+
+      <div id="detailKpiStrip" class="kpi-strip"></div>
+
+      <div class="detail-chart-card">
+        <div class="detail-chart-header">
+          <span id="detailChartHint" class="muted">Interaktive Grafik — Scrollen/Ziehen zum Zoomen</span>
+          <span id="detailSourceBadge" class="cache-pill">Aus lokalem SQLite-Cache</span>
+        </div>
+        <div id="detailChart" class="detail-chart"></div>
+      </div>
+
+      <div id="detailTableCard" class="detail-table-card hidden">
+        <h3 id="detailTableTitle">Details</h3>
+        <div id="detailTableWrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
