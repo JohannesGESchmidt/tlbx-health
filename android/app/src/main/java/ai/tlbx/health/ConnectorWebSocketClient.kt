@@ -26,6 +26,13 @@ class ConnectorWebSocketClient(
     private val onStateChange: (ConnectionState, String) -> Unit,
     private val onQueryLog: (String) -> Unit
 ) {
+    companion object {
+        private const val CLOSE_CODE_REPLACED = 4000
+
+        @Volatile
+        private var currentOwner: ConnectorWebSocketClient? = null
+    }
+
     private val httpClient = OkHttpClient.Builder()
         .pingInterval(10, TimeUnit.SECONDS)
         .connectTimeout(5, TimeUnit.SECONDS)
@@ -70,6 +77,13 @@ class ConnectorWebSocketClient(
             onStateChange(ConnectionState.DISCONNECTED, "Bitte gültige Dashboard-URL eingeben.")
             return
         }
+        // Ensure only one ConnectorWebSocketClient in this process ever holds a live socket
+        val previous = currentOwner
+        if (previous != null && previous !== this) {
+            previous.stop()
+        }
+        currentOwner = this
+
         shouldRun = true
         targetWsUrl = wsUrl
         reconnectJob?.cancel()
@@ -83,6 +97,9 @@ class ConnectorWebSocketClient(
         reconnectJob?.cancel()
         reconnectJob = null
         closeSocketOnly()
+        if (currentOwner === this) {
+            currentOwner = null
+        }
         onStateChange(ConnectionState.DISCONNECTED, "Manuell getrennt.")
     }
 
@@ -140,7 +157,12 @@ class ConnectorWebSocketClient(
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (connectionGen.get() == gen) {
                     activeSocket = null
-                    scheduleReconnect("Verbindung geschlossen (${reason.ifBlank { "Server gestoppt" }})")
+                    if (code == CLOSE_CODE_REPLACED || reason.contains("Replaced by newer connection", ignoreCase = true)) {
+                        shouldRun = false
+                        onStateChange(ConnectionState.DISCONNECTED, "Durch neuere Verbindung ersetzt. Tippe auf Verbinden zum Übernehmen.")
+                    } else {
+                        scheduleReconnect("Verbindung geschlossen (${reason.ifBlank { "Server gestoppt" }})")
+                    }
                 }
             }
 

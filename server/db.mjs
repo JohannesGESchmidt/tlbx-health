@@ -284,6 +284,26 @@ export class HealthDatabase {
       }
     }
     chunks.push(this.buildChunk(chunkStart, prev, chunkDays));
+
+    // For recent mutable chunks (not forceRefresh), use an incremental watermark so high-frequency
+    // series like heart_rate don't re-download 50,000+ already-cached samples on every sync.
+    if (!forceRefresh) {
+      for (const ch of chunks) {
+        if (ch.startDayKey >= yesterdayKey) {
+          const latestRow = this.db
+            .prepare('SELECT MAX(end_ms) AS max_ms FROM records WHERE metric = ? AND start_ms >= ? AND start_ms <= ?')
+            .get(metric, ch.startMs, ch.endMs);
+          if (latestRow && latestRow.max_ms != null) {
+            const overlapStart = Math.max(ch.startMs, latestRow.max_ms - 15 * 60 * 1000);
+            if (overlapStart > ch.startMs && overlapStart < ch.endMs) {
+              ch.startMs = overlapStart;
+              ch.startIso = new Date(overlapStart).toISOString();
+            }
+          }
+        }
+      }
+    }
+
     return chunks;
   }
 

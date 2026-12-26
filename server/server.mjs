@@ -122,6 +122,7 @@ export function createHealthServer({
   };
 
   let syncQueuePromise = Promise.resolve();
+  let lastAutoSyncAtMs = 0;
 
   function broadcastUi(event) {
     const payload = JSON.stringify(event);
@@ -494,7 +495,7 @@ export function createHealthServer({
     // Replace stale device connection if phone reconnected cleanly
     if (deviceSocket && deviceSocket !== ws) {
       try {
-        deviceSocket.close(1000, 'Replaced by newer connection');
+        deviceSocket.close(4000, 'Replaced by newer connection');
       } catch {
         // ignore
       }
@@ -552,9 +553,11 @@ export function createHealthServer({
         }));
         broadcastStatus();
 
-        // Automatically sync uncached days of the recent window on connect
-        if (autoSyncDays > 0 && deviceInfo.grantedPermissions.length > 0) {
-          const todayKey = toLocalDayKey(Date.now());
+        // Automatically sync uncached days of the recent window on connect (debounced to avoid reconnect loops)
+        const nowMs = Date.now();
+        if (autoSyncDays > 0 && deviceInfo.grantedPermissions.length > 0 && !syncState.active && (nowMs - lastAutoSyncAtMs) > 120_000) {
+          lastAutoSyncAtMs = nowMs;
+          const todayKey = toLocalDayKey(nowMs);
           const startDayKey = addDays(todayKey, -(autoSyncDays - 1));
           syncMetricsRange(getGrantedMetrics(), startDayKey, todayKey, {
             forceRefresh: false,
